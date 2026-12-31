@@ -8,7 +8,7 @@ Bekijk het volledige, gedetailleerde overzicht van alle stappen en fixes in het 
 
 ## Installatie (JitPack)
 
-De bibliotheek is beschikbaar via [JitPack](https://jitpack.io/#Ja90n/MinestomMacePvP). Gebruik een release tag (de nieuwste is `v1.0.0`), of `master-SNAPSHOT` / een commit hash voor de nieuwste ontwikkelversie. Minestom zelf zit er niet in, die voeg je zelf toe.
+De bibliotheek is beschikbaar via [JitPack](https://jitpack.io/#Ja90n/MinestomMacePvP). Gebruik een release tag (de nieuwste is `v1.1.0`), of `master-SNAPSHOT` / een commit hash voor de nieuwste ontwikkelversie. Minestom zelf zit er niet in, die voeg je zelf toe.
 
 **Gradle (Kotlin)**
 ```kts
@@ -19,7 +19,7 @@ repositories {
 
 dependencies {
     implementation("net.minestom:minestom:2026.10.07-26.2")
-    implementation("com.github.Ja90n:MinestomMacePvP:v1.0.0")
+    implementation("com.github.Ja90n:MinestomMacePvP:v1.1.0")
 }
 ```
 
@@ -32,7 +32,7 @@ repositories {
 
 dependencies {
     implementation 'net.minestom:minestom:2026.10.07-26.2'
-    implementation 'com.github.Ja90n:MinestomMacePvP:v1.0.0'
+    implementation 'com.github.Ja90n:MinestomMacePvP:v1.1.0'
 }
 ```
 
@@ -54,7 +54,7 @@ dependencies {
   <dependency>
     <groupId>com.github.Ja90n</groupId>
     <artifactId>MinestomMacePvP</artifactId>
-    <version>v1.0.0</version>
+    <version>v1.1.0</version>
   </dependency>
 </dependencies>
 ```
@@ -77,7 +77,7 @@ MinecraftServer.getGlobalEventHandler().addChild(CombatFeatures.modernVanilla().
   - **Wind Charges**: Wind charge jumps, vanilla explosie-knockback (`(1 - afstand / 2r) * exposure * multiplier`, straal 1.2, multiplier 1.22) en terugkaatsen door ze te slaan.
   - **Vuurballen**: `LargeFireball` (6 schade en explosie) en `SmallFireball` (5 schade, brand en vuur plaatsen) met vanilla acceleratie en inertia, die ook terugkaatsen. Starten met `launch(instance, positie, richting)`.
   - **Ender Pearls & Instant Pearl Catch (IPC)**: Precieze vanilla trajectory, impact teleportatie, en mid-air pearl-catching met Wind Charges.
-  - **Elytra & Firework Boost**: Elytra vlucht, geen crits tijdens het zweven, en vuurwerkraket-stuwkracht.
+  - **Elytra & Firework Boost**: Elytra vlucht en vuurwerkraket-stuwkracht.
 - **Vanilla Parity**:
   - **Attribute swapping**: Equipment-attributen (aanvalsschade, aanvalssnelheid, armor) worden aan het eind van de tick toegepast en de cooldown reset per tick bij een ander itemtype, zoals in vanilla. Een slot-wissel en aanval in dezelfde tick gebruikt dus de attributen van het oude item en de effecten van het nieuwe. Items met een eigen `ATTRIBUTE_MODIFIERS` component werken ook.
   - **Knockback weerstand**: `KNOCKBACK_RESISTANCE` schaalt horizontale én verticale knockback; explosies gebruiken `EXPLOSION_KNOCKBACK_RESISTANCE`.
@@ -93,7 +93,11 @@ MinecraftServer.getGlobalEventHandler().addChild(CombatFeatures.modernVanilla().
   - Dummy NPC en PvP arena om alle combat mechanieken realtime te testen.
   - Rijdier-ondersteuning (getemde paarden met correcte shift-dismounting) en dynamische belichting via `LightingChunk`.
 
+### Gecontroleerd tegen vanilla
+`VanillaParityTest` vergelijkt de bibliotheek met ruim 12.000 scenario's die zijn opgenomen op Mojang's eigen 26.2 server: aanvallen, attribute swapping, i-frames, schilden, alle schadetypes, explosies, speren, projectielen, effecten en regeneratie. Zie [vanilla-oracle](vanilla-oracle/README.md).
+
 ### Bekende afwijkingen van vanilla
+- Niet vergeleken met vanilla (toeval, geluiden of client-gedrag): thorns, unbreaking, crit-bonus van pijlen, spreiding van projectielen, geluiden, particles, vissen en crossbows.
 - De kinetic-tick van de speer draait op `PlayerTickEvent` in plaats van het exacte punt in vanilla's tick.
 - Vuurballen raken elkaar niet onderling en de bibliotheek spawnt ze niet zelf (er zijn geen ghasts, blazes of dispensers).
 

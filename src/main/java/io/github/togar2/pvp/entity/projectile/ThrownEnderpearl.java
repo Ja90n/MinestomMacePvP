@@ -153,4 +153,9 @@ public class ThrownEnderpearl extends CustomEntityProjectile implements ItemHold
 	public void setItem(@NotNull ItemStack item) {
 		((ThrownEnderPearlMeta) getEntityMeta()).setItem(item);
 	}
+
+	@Override
+	protected boolean updatesVelocityBeforeMoving() {
+		return true;
+	}
 }

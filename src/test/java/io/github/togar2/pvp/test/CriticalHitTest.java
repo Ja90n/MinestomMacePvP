@@ -5,11 +5,9 @@ import io.github.togar2.pvp.feature.FeatureType;
 import io.github.togar2.pvp.feature.attack.AttackValues;
 import io.github.togar2.pvp.feature.attack.CriticalFeature;
 import io.github.togar2.pvp.feature.attack.VanillaCriticalFeature;
+import io.github.togar2.pvp.feature.fall.VanillaFallFeature;
 import io.github.togar2.pvp.utils.FluidUtil;
 import net.minestom.server.coordinate.Pos;
-import net.minestom.server.coordinate.Vec;
-import net.minestom.server.entity.EntityType;
-import net.minestom.server.entity.LivingEntity;
 import net.minestom.server.entity.Player;
 import net.minestom.server.instance.InstanceContainer;
 import net.minestom.server.instance.block.Block;
@@ -29,38 +27,25 @@ public class CriticalHitTest {
 	}
 	
 	@Test
-	@DisplayName("shouldCrit checks PotionEffect.SLOW_FALLING properly")
-	void testSlowFallingPreventsCrit() {
+	@DisplayName("Critical hits need a fall distance, the current velocity does not matter")
+	void testFallDistanceRequired() {
 		CriticalFeature criticalFeature = CombatFeatures.modernVanilla().get(FeatureType.CRITICAL);
 		assertTrue(criticalFeature instanceof VanillaCriticalFeature);
-		
 		InstanceContainer instance = net.minestom.server.MinecraftServer.getInstanceManager().createInstanceContainer();
 		Player player = TestEnvironment.createPlayer(instance, new Pos(0, 50, 0));
-		
-		// Set up ideal crit conditions: strong hit, falling, in air, not sprinting, not in water
 		AttackValues.PreCritical strongAttack = new AttackValues.PreCritical(5.0f, 0.0f, 1.0, true, false, 0, 0);
 		player.refreshOnGround(false);
-		player.setVelocity(new Vec(0, -0.5, 0)); // falling
-		player.setSprinting(false);
 		
-		// Ensure not touching water
-		assertFalse(FluidUtil.isTouchingWater(player));
+		player.setTag(VanillaFallFeature.FALL_DISTANCE, 0.0);
+		assertFalse(criticalFeature.shouldCrit(player, strongAttack), "No critical hit without fall distance");
+		player.setTag(VanillaFallFeature.FALL_DISTANCE, 0.1);
+		assertTrue(criticalFeature.shouldCrit(player, strongAttack));
 		
-		// 1. Without Slow Falling -> Crit should be TRUE
-		assertTrue(criticalFeature.shouldCrit(player, strongAttack),
-				"Player falling under normal conditions should land a critical hit");
-		
-		// 2. With Slow Falling -> Crit should be FALSE
+		// Vanilla does not check slow falling, it resets the fall distance every tick instead
 		player.addEffect(new Potion(PotionEffect.SLOW_FALLING, (byte) 0, 100));
-		assertTrue(player.hasEffect(PotionEffect.SLOW_FALLING));
-		assertFalse(criticalFeature.shouldCrit(player, strongAttack),
-				"Player with SLOW_FALLING potion effect must NOT land a critical hit");
-		
-		// 3. Remove Slow Falling -> Crit should be TRUE again
-		player.clearEffects();
-		assertFalse(player.hasEffect(PotionEffect.SLOW_FALLING));
-		assertTrue(criticalFeature.shouldCrit(player, strongAttack),
-				"Player after clearing SLOW_FALLING should be able to land a critical hit");
+		assertTrue(criticalFeature.shouldCrit(player, strongAttack));
+		player.addEffect(new Potion(PotionEffect.BLINDNESS, (byte) 0, 100));
+		assertFalse(criticalFeature.shouldCrit(player, strongAttack), "Blindness prevents critical hits");
 	}
 	
 	@Test
@@ -73,7 +58,7 @@ public class CriticalHitTest {
 		
 		AttackValues.PreCritical strongAttack = new AttackValues.PreCritical(5.0f, 0.0f, 1.0, true, false, 0, 0);
 		player.refreshOnGround(false);
-		player.setVelocity(new Vec(0, -0.5, 0));
+		player.setTag(VanillaFallFeature.FALL_DISTANCE, 1.0); // falling
 		player.setSprinting(false);
 		
 		// In air without water -> shouldCrit = true
@@ -95,43 +80,24 @@ public class CriticalHitTest {
 	}
 	
 	@Test
-	@DisplayName("Non-player LivingEntity also respects slow falling check in shouldCrit")
-	void testLivingEntitySlowFallingCrit() {
-		CriticalFeature criticalFeature = CombatFeatures.modernVanilla().get(FeatureType.CRITICAL);
-		InstanceContainer instance = net.minestom.server.MinecraftServer.getInstanceManager().createInstanceContainer();
-		LivingEntity mob = new LivingEntity(EntityType.ZOMBIE);
-		mob.setInstance(instance, new Pos(0, 50, 0)).join();
-		AttackValues.PreCritical strongAttack = new AttackValues.PreCritical(5.0f, 0.0f, 1.0, true, false, 0, 0);
-		mob.setVelocity(new Vec(0, -0.5, 0));
-		
-		// Non-player falling with no slow falling -> true
-		assertTrue(criticalFeature.shouldCrit(mob, strongAttack));
-		
-		// Non-player falling with slow falling -> false
-		mob.addEffect(new Potion(PotionEffect.SLOW_FALLING, (byte) 0, 100));
-		assertFalse(criticalFeature.shouldCrit(mob, strongAttack),
-				"LivingEntity with SLOW_FALLING must NOT land a critical hit");
-	}
-
-	@Test
-	@DisplayName("Flying with elytra prevents critical hits (vanilla parity)")
-	void testElytraPreventsCrit() {
+	@DisplayName("Gliding with an elytra does not prevent critical hits")
+	void testElytraAllowsCrit() {
 		CriticalFeature criticalFeature = CombatFeatures.modernVanilla().get(FeatureType.CRITICAL);
 		InstanceContainer instance = net.minestom.server.MinecraftServer.getInstanceManager().createInstanceContainer();
 		Player player = TestEnvironment.createPlayer(instance, new Pos(0, 50, 0));
 
 		AttackValues.PreCritical strongAttack = new AttackValues.PreCritical(5.0f, 0.0f, 1.0, true, false, 0, 0);
 		player.refreshOnGround(false);
-		player.setVelocity(new Vec(0, -0.5, 0));
+		player.setTag(VanillaFallFeature.FALL_DISTANCE, 1.0); // falling
 		player.setSprinting(false);
 
 		// Without elytra flight -> crit should be true
 		assertTrue(criticalFeature.shouldCrit(player, strongAttack), "Falling player without elytra should crit");
 
-		// With elytra flight -> crit must be false
+		// With elytra flight -> still a crit, Player#canCriticalAttack does not check it
 		player.setFlyingWithElytra(true);
 		assertTrue(player.isFlyingWithElytra());
-		assertFalse(criticalFeature.shouldCrit(player, strongAttack), "Player flying with elytra must NOT crit");
+		assertTrue(criticalFeature.shouldCrit(player, strongAttack), "Player flying with elytra can crit");
 
 		// Stop elytra flight -> crit should be true again
 		player.setFlyingWithElytra(false);

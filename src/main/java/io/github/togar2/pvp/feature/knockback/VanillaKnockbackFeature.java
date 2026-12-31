@@ -6,6 +6,9 @@ import io.github.togar2.pvp.feature.config.DefinedFeature;
 import io.github.togar2.pvp.feature.config.FeatureConfiguration;
 import io.github.togar2.pvp.player.CombatPlayer;
 import io.github.togar2.pvp.utils.CombatVersion;
+import io.github.togar2.pvp.entity.projectile.CustomEntityProjectile;
+import io.github.togar2.pvp.entity.projectile.ThrownPotion;
+import net.minestom.server.coordinate.Point;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.LivingEntity;
@@ -45,8 +48,21 @@ public class VanillaKnockbackFeature implements KnockbackFeature {
 		Entity attacker = damage.getAttacker();
 		Entity source = damage.getSource();
 		
-		double dx = attacker.getPosition().x() - target.getPosition().x();
-		double dz = attacker.getPosition().z() - target.getPosition().z();
+		double dx = 0, dz = 0;
+		if (version.modern() && source instanceof CustomEntityProjectile && !(source instanceof ThrownPotion)) {
+			// Projectiles knock back in the direction they are flying to
+			dx = -source.getVelocity().x();
+			dz = -source.getVelocity().z();
+		} else {
+			// Vanilla uses the position of the direct entity
+			Entity direct = version.modern() && source != null ? source : attacker;
+			Point position = damage.getSourcePosition() != null ? damage.getSourcePosition()
+					: direct != null ? direct.getPosition() : null;
+			if (position != null) {
+				dx = position.x() - target.getPosition().x();
+				dz = position.z() - target.getPosition().z();
+			}
+		}
 		
 		// Randomize direction
 		ThreadLocalRandom random = ThreadLocalRandom.current();
@@ -117,7 +133,7 @@ public class VanillaKnockbackFeature implements KnockbackFeature {
 				: type == EntityKnockbackEvent.KnockbackType.DAMAGE
 						? EntityKnockbackEvent.AnimationType.DIRECTIONAL
 						: EntityKnockbackEvent.AnimationType.FIXED;
-		EntityKnockbackEvent knockbackEvent = new EntityKnockbackEvent(target, source == null ? attacker : source, type, animationType);
+		EntityKnockbackEvent knockbackEvent = new EntityKnockbackEvent(target, source != null ? source : attacker != null ? attacker : target, type, animationType);
 		EventDispatcher.call(knockbackEvent);
 		if (knockbackEvent.isCancelled()) return null;
 		

@@ -2,6 +2,7 @@ package io.github.togar2.pvp.test;
 
 import io.github.togar2.pvp.damage.DamageTypeInfo;
 import net.minestom.server.coordinate.Pos;
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.LivingEntity;
 import net.minestom.server.entity.Player;
@@ -70,13 +71,24 @@ public class DamageTypeInfoTest {
 	}
 	
 	@Test
-	@DisplayName("Verify WIND_CHARGE is unblockable")
-	void testWindChargeUnblockable() {
+	@DisplayName("Verify WIND_CHARGE is a projectile which can be blocked")
+	void testWindChargeBlockable() {
 		assertTrue(DamageTypeInfo.INFO_MAP.containsKey(DamageType.WIND_CHARGE),
 				"WIND_CHARGE must be registered in DamageTypeInfo.INFO_MAP");
 		DamageTypeInfo info = DamageTypeInfo.of(DamageType.WIND_CHARGE);
 		assertNotNull(info);
-		assertTrue(info.unblockable(), "WIND_CHARGE damage type must be unblockable");
+		assertFalse(info.unblockable(), "WIND_CHARGE can be blocked by shields");
+		assertTrue(info.projectile(), "WIND_CHARGE is a projectile");
+	}
+
+	@Test
+	@DisplayName("Damage types with the same contents are not mixed up")
+	void testLookupByInstance() {
+		var registry = MinecraftServer.getDamageTypeRegistry();
+		// The registry considers these equal, so looking up the key of the instance returns the wrong one
+		assertTrue(DamageTypeInfo.of(registry.get(DamageType.MOB_PROJECTILE)).projectile());
+		assertTrue(DamageTypeInfo.of(registry.get(DamageType.WIND_CHARGE)).projectile());
+		assertFalse(DamageTypeInfo.of(registry.get(DamageType.MOB_ATTACK)).projectile());
 	}
 
 	@Test
@@ -85,13 +97,13 @@ public class DamageTypeInfoTest {
 		DamageTypeInfo lightning = DamageTypeInfo.of(DamageType.LIGHTNING_BOLT);
 		assertNotNull(lightning);
 		assertTrue(lightning.unblockable(), "LIGHTNING_BOLT must be unblockable");
-		assertTrue(lightning.fire(), "LIGHTNING_BOLT must be fire damage");
+		assertFalse(lightning.fire(), "LIGHTNING_BOLT is not fire damage");
 
 		DamageTypeInfo campfire = DamageTypeInfo.of(DamageType.CAMPFIRE);
 		assertNotNull(campfire);
 		assertTrue(campfire.unblockable(), "CAMPFIRE must be unblockable");
 		assertTrue(campfire.fire(), "CAMPFIRE must be fire damage");
-		assertTrue(campfire.bypassesArmor(), "CAMPFIRE must bypass armor");
+		assertFalse(campfire.bypassesArmor(), "CAMPFIRE is reduced by armor");
 
 		DamageTypeInfo border = DamageTypeInfo.of(DamageType.OUTSIDE_BORDER);
 		assertNotNull(border);

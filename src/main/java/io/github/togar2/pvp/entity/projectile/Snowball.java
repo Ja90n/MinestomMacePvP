@@ -37,4 +37,9 @@ public class Snowball extends CustomEntityProjectile implements ItemHoldingProje
 	public void setItem(@NotNull ItemStack item) {
 		((SnowballMeta) getEntityMeta()).setItem(item);
 	}
+
+	@Override
+	protected boolean updatesVelocityBeforeMoving() {
+		return true;
+	}
 }

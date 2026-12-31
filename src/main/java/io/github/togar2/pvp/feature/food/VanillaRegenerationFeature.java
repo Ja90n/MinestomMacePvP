@@ -50,6 +50,15 @@ public class VanillaRegenerationFeature implements RegenerationFeature, Registra
 		player.setTag(STARVATION_TICKS, 0);
 	}
 	
+	/**
+	 * Vanilla FoodData#tick handles exhaustion before regeneration. Without a priority the order would depend on
+	 * the order in which the features were registered, which is not the same every time.
+	 */
+	@Override
+	public int getPriority() {
+		return 1;
+	}
+	
 	@Override
 	public void init(EventNode<EntityInstanceEvent> node) {
 		node.addListener(PlayerTickEvent.class, event -> onTick(event.getPlayer()));

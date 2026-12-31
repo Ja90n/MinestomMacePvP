@@ -15,6 +15,6 @@ public class ImpalingEnchantment extends CombatEnchantment {
 	@Override
 	public float getAttackDamage(int level, EntityGroup group,
 	                             EnchantmentFeature feature, FeatureConfiguration configuration) {
-		return group == EntityGroup.AQUATIC ? (float) level * 2.5F : 0.0F;
+		return group.isAquatic() ? (float) level * 2.5F : 0.0F;
 	}
 }

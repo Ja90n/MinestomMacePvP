@@ -13,6 +13,7 @@ import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.EntityType;
+import net.minestom.server.entity.GameMode;
 import net.minestom.server.entity.LivingEntity;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.damage.Damage;
@@ -173,7 +174,7 @@ public final class VanillaExplosionSupplier implements ExplosionSupplier {
 									/ 2.0D * 7.0D * strength + 1.0D));
 							double knockback = currentStrength;
 							if (entity instanceof LivingEntity living) {
-								if (!living.damage(damageObj)) continue;
+								living.damage(damageObj); // the knockback does not depend on whether the entity was hurt
 								knockback = enchantmentFeature.getExplosionKnockback(living, currentStrength);
 							}
 
@@ -185,7 +186,7 @@ public final class VanillaExplosionSupplier implements ExplosionSupplier {
 
 							int tps = ServerFlag.SERVER_TICKS_PER_SECOND;
 							if (entity instanceof Player player) {
-								if (!player.getGameMode().invulnerable() && !player.isFlying()) {
+								if (player.getGameMode() != GameMode.SPECTATOR && !(player.getGameMode() == GameMode.CREATIVE && player.isFlying())) {
 									playerKnockback.put(player, knockbackVec);
 
 									if (player instanceof CombatPlayer custom)
@@ -306,7 +307,13 @@ public final class VanillaExplosionSupplier implements ExplosionSupplier {
 	}
 
 	public static boolean noBlocking(Instance instance, Point start, Point end) {
+		// A ray starting inside a block is blocked immediately in vanilla
+		Point inside = start.add(end.sub(start).mul(0.001));
+		Block block = instance.isChunkLoaded(inside) ? instance.getBlock(inside) : Block.AIR;
+		if (!block.air() && block.registry().collisionShape().intersectBox(
+				inside.sub(inside.blockX(), inside.blockY(), inside.blockZ()), new BoundingBox(1.0E-5, 1.0E-5, 1.0E-5))) return false;
+		
 		// The shape has to be located at the end of the ray, otherwise the line of sight never reaches it
-		return CollisionUtils.isLineOfSightReachingShape(instance, null, start, end, new BoundingBox(0.1, 0.1, 0.1), new Pos(end.x(), end.y() - 0.05, end.z()));
+		return CollisionUtils.isLineOfSightReachingShape(instance, null, start, end, new BoundingBox(0.001, 0.001, 0.001), new Pos(end.x(), end.y() - 0.0005, end.z()));
 	}
 }

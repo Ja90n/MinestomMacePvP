@@ -21,17 +21,24 @@ import net.minestom.server.utils.MathUtils;
 public class VanillaAttackCooldownFeature implements AttackCooldownFeature, RegistrableFeature {
 	public static final DefinedFeature<VanillaAttackCooldownFeature> DEFINED = new DefinedFeature<>(
 			FeatureType.ATTACK_COOLDOWN, VanillaAttackCooldownFeature::new,
+			VanillaAttackCooldownFeature::initPlayer,
 			FeatureType.VERSION
 	);
 	
 	public static final Tag<Long> LAST_ATTACKED_TICKS = Tag.Long("lastAttackedTicks");
-	public static final Tag<Long> PREVIOUS_ATTACKED_TICKS = Tag.Long("previousAttackedTicks");
 	
 	private final FeatureConfiguration configuration;
 	private CombatVersion version;
 	
 	public VanillaAttackCooldownFeature(FeatureConfiguration configuration) {
 		this.configuration = configuration;
+	}
+	
+	/**
+	 * The attack strength of a new player object starts at zero, so players are also on cooldown after joining or respawning.
+	 */
+	public static void initPlayer(Player player, boolean firstInit) {
+		player.setTag(LAST_ATTACKED_TICKS, player.getAliveTicks());
 	}
 	
 	@Override
@@ -52,7 +59,8 @@ public class VanillaAttackCooldownFeature implements AttackCooldownFeature, Regi
 			ItemStack current = player.getItemInMainHand();
 			ItemStack last = player.hasTag(LAST_MAIN_HAND_ITEM) ? player.getTag(LAST_MAIN_HAND_ITEM) : ItemStack.AIR;
 			if (!last.equals(current)) {
-				if (last.material() != current.material()) resetCooldownProgress(player);
+				// The tick counter increases at the end of this tick, the attack strength is zero after that
+				if (last.material() != current.material()) player.setTag(LAST_ATTACKED_TICKS, player.getAliveTicks() + 1);
 				player.setTag(LAST_MAIN_HAND_ITEM, current);
 			}
 		}).build());
@@ -60,12 +68,7 @@ public class VanillaAttackCooldownFeature implements AttackCooldownFeature, Regi
 	
 	@Override
 	public void resetCooldownProgress(Player player) {
-		Long lastAttacked = player.getTag(LAST_ATTACKED_TICKS);
-		long current = player.getAliveTicks();
-		if (lastAttacked == null || lastAttacked != current) {
-			player.setTag(PREVIOUS_ATTACKED_TICKS, lastAttacked);
-		}
-		player.setTag(LAST_ATTACKED_TICKS, current);
+		player.setTag(LAST_ATTACKED_TICKS, player.getAliveTicks());
 	}
 	
 	@Override
@@ -75,14 +78,7 @@ public class VanillaAttackCooldownFeature implements AttackCooldownFeature, Regi
 		Long lastAttacked = player.getTag(LAST_ATTACKED_TICKS);
 		if (lastAttacked == null) return 1.0;
 		
-		long timeSinceLastAttacked;
-		if (lastAttacked == player.getAliveTicks()) {
-			Long prev = player.getTag(PREVIOUS_ATTACKED_TICKS);
-			if (prev == null) return 1.0;
-			timeSinceLastAttacked = player.getAliveTicks() - prev;
-		} else {
-			timeSinceLastAttacked = player.getAliveTicks() - lastAttacked;
-		}
+		long timeSinceLastAttacked = player.getAliveTicks() - lastAttacked;
 		
 		return MathUtils.clamp(
 				(timeSinceLastAttacked + 0.5) / getAttackCooldownProgressPerTick(player),

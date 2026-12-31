@@ -1,31 +1,41 @@
 package io.github.togar2.pvp.enchantment;
 
+import net.kyori.adventure.key.Key;
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.LivingEntity;
 
 public enum EntityGroup {
 	DEFAULT,
 	UNDEAD,
+	/** Both undead and aquatic, like the zombie nautilus */
+	UNDEAD_AQUATIC,
 	ARTHROPOD,
 	ILLAGER,
 	AQUATIC;
 	
 	public static EntityGroup ofEntity(LivingEntity entity) {
 		EntityType entityType = entity.getEntityType();
-		if (entityType == EntityType.BEE || entityType == EntityType.CAVE_SPIDER || entityType == EntityType.ENDERMITE || entityType == EntityType.SILVERFISH || entityType == EntityType.SPIDER) {
-			return EntityGroup.ARTHROPOD;
-		} else if (entityType == EntityType.COD || entityType == EntityType.DOLPHIN || entityType == EntityType.ELDER_GUARDIAN || entityType == EntityType.GUARDIAN || entityType == EntityType.PUFFERFISH || entityType == EntityType.SALMON || entityType == EntityType.SQUID || entityType == EntityType.TROPICAL_FISH || entityType == EntityType.TURTLE) {
-			return EntityGroup.AQUATIC;
-		} else if (EntityType.DROWNED == entityType || EntityType.HUSK == entityType || EntityType.PHANTOM == entityType || EntityType.SKELETON == entityType || EntityType.SKELETON_HORSE == entityType || EntityType.STRAY == entityType || EntityType.WITHER == entityType || EntityType.WITHER_SKELETON == entityType || EntityType.ZOGLIN == entityType || EntityType.ZOMBIE == entityType || EntityType.ZOMBIE_HORSE == entityType || EntityType.ZOMBIE_VILLAGER == entityType || EntityType.ZOMBIFIED_PIGLIN == entityType) {
-			return EntityGroup.UNDEAD;
-		} else if (EntityType.EVOKER == entityType || EntityType.ILLUSIONER == entityType || EntityType.PILLAGER == entityType || EntityType.VINDICATOR == entityType) {
-			return EntityGroup.ILLAGER;
-		}
+		// The same entity type tags that vanilla uses, so new mobs are always included
+		if (isTagged("minecraft:arthropod", entityType)) return EntityGroup.ARTHROPOD;
+		boolean aquatic = isTagged("minecraft:aquatic", entityType);
+		if (isTagged("minecraft:undead", entityType)) return aquatic ? EntityGroup.UNDEAD_AQUATIC : EntityGroup.UNDEAD;
+		if (aquatic) return EntityGroup.AQUATIC;
+		if (isTagged("minecraft:illager", entityType)) return EntityGroup.ILLAGER;
 		
 		return EntityGroup.DEFAULT;
 	}
 	
+	private static boolean isTagged(String tag, EntityType type) {
+		var values = MinecraftServer.process().entityType().getTag(Key.key(tag));
+		return values != null && values.contains(type);
+	}
+	
 	public boolean isUndead() {
-		return this == UNDEAD;
+		return this == UNDEAD || this == UNDEAD_AQUATIC;
+	}
+	
+	public boolean isAquatic() {
+		return this == AQUATIC || this == UNDEAD_AQUATIC;
 	}
 }

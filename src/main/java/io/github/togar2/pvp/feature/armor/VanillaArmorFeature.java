@@ -52,7 +52,7 @@ public class VanillaArmorFeature implements ArmorFeature {
 	
 	@Override
 	public float getDamageWithProtection(LivingEntity entity, DamageType type, float amount) {
-		DamageTypeInfo info = DamageTypeInfo.of(MinecraftServer.getDamageTypeRegistry().getKey(type));
+		DamageTypeInfo info = DamageTypeInfo.of(type);
 		amount = getDamageWithArmor(entity, info, amount, 0);
 		return getDamageWithEnchantments(entity, type, amount);
 	}
@@ -71,19 +71,17 @@ public class VanillaArmorFeature implements ArmorFeature {
 		} else {
 			float armor = (float) armorValue;
 			float armorToughness = (float) entity.getAttributeValue(Attribute.ARMOR_TOUGHNESS);
-			float effectiveArmor = (float) (armor * (1.0 - 0.15 * breachLevel));
-			float effectiveToughness = (float) (armorToughness * (1.0 - 0.15 * breachLevel));
-			return getDamageLeft(amount, (float) Math.floor(effectiveArmor), effectiveToughness);
+			return getDamageLeft(amount, (float) Math.floor(armor), armorToughness, breachLevel);
 		}
 	}
 	
 	protected float getDamageWithEnchantments(LivingEntity entity, DamageType damageType, float amount) {
-		DamageTypeInfo damageTypeInfo = DamageTypeInfo.of(MinecraftServer.getDamageTypeRegistry().getKey(damageType));
-		if (damageTypeInfo.unblockable()) return amount;
+		DamageTypeInfo damageTypeInfo = DamageTypeInfo.of(damageType);
+		if (damageTypeInfo.bypassesEffects()) return amount;
 		
 		int k;
 		TimedPotion effect = entity.getEffect(PotionEffect.RESISTANCE);
-		if (effect != null) {
+		if (effect != null && !damageTypeInfo.bypassesResistance()) {
 			k = (effect.potion().amplifier() + 1) * 5;
 			int j = 25 - k;
 			float f = amount * (float) j;
@@ -92,6 +90,8 @@ public class VanillaArmorFeature implements ArmorFeature {
 		
 		if (amount <= 0) {
 			return 0;
+		} else if (damageTypeInfo.bypassesEnchantments()) {
+			return amount;
 		} else {
 			k = enchantmentFeature.getProtectionAmount(entity, damageType);
 			if (version.modern()) {
@@ -115,9 +115,18 @@ public class VanillaArmorFeature implements ArmorFeature {
 	}
 	
 	protected float getDamageLeft(float damage, float armor, float armorToughness) {
+		return getDamageLeft(damage, armor, armorToughness, 0);
+	}
+	
+	/**
+	 * Vanilla {@code CombatRules#getDamageAfterAbsorb}. Breach is subtracted from the fraction of the damage
+	 * which is absorbed by the armor, it does not lower the armor points themselves.
+	 */
+	protected float getDamageLeft(float damage, float armor, float armorToughness, int breachLevel) {
 		float f = 2.0f + armorToughness / 4.0f;
 		float g = MathUtils.clamp(armor - damage / f, armor * 0.2f, 20.0f);
-		return damage * (1.0F - g / 25.0F);
+		float absorbed = MathUtils.clamp(g / 25.0F - 0.15F * breachLevel, 0.0F, 1.0F);
+		return damage * (1.0F - absorbed);
 	}
 	
 	protected float getDamageAfterProtectionEnchantment(float damageDealt, float protection) {

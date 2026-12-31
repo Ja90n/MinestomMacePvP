@@ -197,6 +197,13 @@ public class CustomEntityProjectile extends Entity {
         return !block.registry().collisionShape().intersectBox(collidedPoint.sub(collidedBlockVec).sub(0, 0.6, 0), UNSTUCK_BOX);
     }
 
+    /**
+     * @return whether gravity and drag are applied before moving (throwable items) instead of after moving (arrows)
+     */
+    protected boolean updatesVelocityBeforeMoving() {
+        return false;
+    }
+
     protected boolean canHit(Entity entity) {
         return entity instanceof Deflectable || entity instanceof LivingEntity && !(entity instanceof Player player && player.getGameMode() == GameMode.SPECTATOR);
     }
@@ -221,6 +228,12 @@ public class CustomEntityProjectile extends Entity {
         if (vehicle != null) return;
 
         if (!isStuck()) {
+            // Vanilla ThrowableProjectile#tick applies gravity and drag before moving, arrows do it afterwards
+            if (updatesVelocityBeforeMoving()) {
+                Aerodynamics aerodynamics = getAerodynamics();
+                velocity = velocity.sub(0, hasNoGravity() ? 0 : aerodynamics.gravity() * ServerFlag.SERVER_TICKS_PER_SECOND, 0)
+                        .mul(aerodynamics.horizontalAirResistance(), aerodynamics.verticalAirResistance(), aerodynamics.horizontalAirResistance());
+            }
             Vec diff = velocity.div(ServerFlag.SERVER_TICKS_PER_SECOND);
             // Prevent entity infinitely in the void
             if (instance.isInVoid(position)) {
@@ -298,7 +311,7 @@ public class CustomEntityProjectile extends Entity {
             }
 
             Aerodynamics aerodynamics = getAerodynamics();
-            velocity = velocity.mul(
+            if (!updatesVelocityBeforeMoving()) velocity = velocity.mul(
                     aerodynamics.horizontalAirResistance(),
                     aerodynamics.verticalAirResistance(),
                     aerodynamics.horizontalAirResistance()

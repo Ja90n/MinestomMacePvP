@@ -2,6 +2,7 @@ package io.github.togar2.pvp.feature.attack;
 
 import io.github.togar2.pvp.enchantment.EntityGroup;
 import io.github.togar2.pvp.feature.cooldown.AttackCooldownFeature;
+import io.github.togar2.pvp.feature.damage.VanillaDamageFeature;
 import io.github.togar2.pvp.feature.enchantment.EnchantmentFeature;
 import io.github.togar2.pvp.feature.fall.FallFeature;
 import io.github.togar2.pvp.feature.food.ExhaustionFeature;
@@ -200,7 +201,7 @@ final class VanillaSpearAttacks {
 		float oldHealth = target instanceof LivingEntity living ? living.getHealth() : 0;
 		
 		boolean wasHurt = dealsDamage && target instanceof LivingEntity livingTarget
-				&& livingTarget.damage(new Damage(DamageType.SPEAR, attacker, attacker, null, totalDamage));
+				&& VanillaDamageFeature.damageEntity(livingTarget, new Damage(DamageType.SPEAR, attacker, attacker, null, totalDamage));
 		
 		if (dealsKnockback && target instanceof LivingEntity livingTarget) {
 			// causeExtraKnockback(0.4) followed by causeExtraKnockback(enchantment knockback)
@@ -231,7 +232,8 @@ final class VanillaSpearAttacks {
 				enchantmentFeature.onUserDamaged(livingTarget, attacker);
 				enchantmentFeature.onTargetDamaged(attacker, livingTarget);
 				int fireAspect = enchantmentFeature.getFireAspect(attacker);
-				if (fireAspect > 0) livingTarget.setFireTicks(fireAspect * 4 * ServerFlag.SERVER_TICKS_PER_SECOND);
+				int fireTicks = fireAspect * 4 * ServerFlag.SERVER_TICKS_PER_SECOND;
+				if (livingTarget.getFireTicks() < enchantmentFeature.getFireDuration(livingTarget, fireTicks)) livingTarget.setFireTicks(fireTicks);
 			}
 			float damageDone = oldHealth - livingTarget.getHealth();
 			if (damageDone > 2) {
@@ -298,8 +300,9 @@ final class VanillaSpearAttacks {
 			if (inside || RayUtil.clipSegment(min, max, from, to) != null) {
 				result.add(entity);
 			} else if (margin > 0) {
+				// Like vanilla's AABB#clip this only finds an entry point, a ray starting inside the margin does not hit
 				Vec outside = RayUtil.clipSegment(min.sub(margin, margin, margin), max.add(margin, margin, margin), from, to);
-				if (outside != null) {
+				if (outside != null && outside.distanceSquared(from) > 1.0E-14) {
 					// The margin only counts if no block is in between the hit and the entity
 					Vec center = min.add(max).mul(0.5);
 					if (io.github.togar2.pvp.feature.explosion.VanillaExplosionSupplier.noBlocking(instance, outside, center)) {

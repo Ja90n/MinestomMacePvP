@@ -104,15 +104,7 @@ public class VanillaBowFeature implements BowFeature, RegistrableFeature {
 			
 			if (power >= 1) arrow.setCritical(true);
 			
-			int powerEnchantment = enchantmentList.level(Enchantment.POWER);
-			if (powerEnchantment > 0)
-				arrow.setBaseDamage(arrow.getBaseDamage() + (double) powerEnchantment * 0.5 + 0.5);
-			
-			int punchEnchantment = enchantmentList.level(Enchantment.PUNCH);
-			if (punchEnchantment > 0) arrow.setKnockback(punchEnchantment);
-			
-			if (enchantmentList.level(Enchantment.FLAME) > 0)
-				arrow.setFireTicksLeft(100 * ServerFlag.SERVER_TICKS_PER_SECOND); // 100 seconds
+			applyBowEnchantments(arrow, stack);
 			
 			itemDamageFeature.damageEquipment(player, event.getHand() == PlayerHand.MAIN ?
 					EquipmentSlot.MAIN_HAND : EquipmentSlot.OFF_HAND, 1);
@@ -143,6 +135,23 @@ public class VanillaBowFeature implements BowFeature, RegistrableFeature {
 						projectileItem.withAmount(projectileItem.amount() - 1));
 			}
 		});
+	}
+	
+	/**
+	 * Applies the power, punch and flame enchantments of a bow to an arrow.
+	 */
+	public static void applyBowEnchantments(AbstractArrow arrow, ItemStack bow) {
+		EnchantmentList enchantments = bow.get(DataComponents.ENCHANTMENTS);
+		if (enchantments == null) return;
+		
+		int power = enchantments.level(Enchantment.POWER);
+		if (power > 0) arrow.setBaseDamage(arrow.getBaseDamage() + (double) power * 0.5 + 0.5);
+		
+		int punch = enchantments.level(Enchantment.PUNCH);
+		if (punch > 0) arrow.setKnockback(punch);
+		
+		if (enchantments.level(Enchantment.FLAME) > 0)
+			arrow.setFireTicksLeft(100 * ServerFlag.SERVER_TICKS_PER_SECOND); // 100 seconds
 	}
 	
 	protected double getBowPower(long ticks) {

@@ -12,6 +12,7 @@ Dit document beschrijft in detail alle aanpassingen, stappen en verbeteringen di
 5. [Stap 5: Categorie B Parity Discrepancies & Bugfixes](#stap-5-categorie-b-parity-discrepancies--bugfixes)
 6. [Stap 6: Uitgebreide Unit Test Suite](#stap-6-uitgebreide-unit-test-suite)
 7. [Stap 7: Attribute swapping & vanilla parity audit](#stap-7-attribute-swapping--vanilla-parity-audit)
+8. [Stap 8: Differentiële tests tegen de echte vanilla server](#stap-8-differentiële-tests-tegen-de-echte-vanilla-server)
 
 ---
 
@@ -238,3 +239,29 @@ Alle mechanieken worden automatisch geverifieerd via JUnit 5 tests in [`src/test
   - Starten met `fireball.launch(instance, positie, richting)`.
   - Alle `Deflectable` projectielen (vuurballen en wind charges) kaatsen terug als je ze slaat (`AIM_DEFLECT`) en ook wanneer een ander projectiel ze raakt.
 - **Nog bewust anders:** de kinetic-tick draait op `PlayerTickEvent` in plaats van op het exacte punt in vanilla's `LivingEntity#tick`; fireballs raken elkaar niet onderling, en de lib spawnt zelf geen vuurballen (er zijn geen ghasts/blazes of dispensers), dus gebruik de `launch`-API.
+
+---
+
+## Stap 8: Differentiële tests tegen de echte vanilla server
+`VanillaParityTest` speelt ruim 12.000 scenario's na waarvan de uitkomst is opgenomen op Mojang's eigen 26.2 server (zie `vanilla-oracle/`).
+De verwachte waarden zijn dus niet zelf uitgerekend. De tests vonden de volgende afwijkingen, die allemaal zijn opgelost:
+
+- **Aanvalsbereik:** de marge is `+3.0`, niet `+1.0` zoals in stap 7 stond.
+- **Critical hits:** op basis van valafstand in plaats van snelheid. Zweven met een elytra voorkomt geen crit.
+- **Mace smash:** een door een schild geblokte smash reset de valafstand niet; smashen kan ook vanaf een rijdier.
+- **Breach:** verlaagt het geabsorbeerde deel met 0.15 per level, niet de armor-punten.
+- **Cooldown:** na een itemwissel één tick te vroeg klaar; spelers beginnen nu ook met een lege cooldown na joinen/respawnen, en een tweede aanval in dezelfde tick is zwak.
+- **Tweede hit binnen de i-frames** met meer schade telt als geraakt: knockback, sweeping, durability en uitputting worden toegepast.
+- **Aanvallen zonder schade** (weakness) doen niets; spelers negeren hits van 0 schade (sneeuwballen, eieren) volledig, dus ook zonder knockback.
+- **Schilden:** geblokte schade geeft de verdediger wel knockback; wind charges zijn te blokken, cactus en lava niet.
+- **Schadetypes:** de hele tabel komt nu uit de vanilla tags. Types met dezelfde inhoud (`mob_attack`, `mob_projectile`, `wind_charge`) werden verwisseld, waardoor Projectile Protection niet werkte.
+- **Armor van mobs** slijt niet, alleen die van spelers. Volledig geabsorbeerde schade kost geen honger.
+- **Koperen gereedschap en armor** ontbraken (geen sweeping, geen slijtage).
+- **Pijlen:** knockback in de vliegrichting, Punch was half zo sterk en negeerde knockback resistance.
+- **Sneeuwballen, eieren, ender pearls en potions:** zwaartekracht en weerstand worden vóór het bewegen toegepast.
+- **Blast Protection** verlaagt explosie-knockback met 15% per level (gaf eerst omgekeerde knockback bij hoge levels); knockback hangt niet meer af van of de schade telde.
+- **Vuur:** wordt nooit korter door een nieuwe hit, Fire Protection rondt af zoals vanilla.
+- **Mobs:** groepen (undead, arthropod, aquatic) komen uit de vanilla tags; undead en spinnen zijn immuun voor poison.
+- **Regeneratie** liep afhankelijk van de registratievolgorde soms een tick voor op uitputting.
+- **Speer:** een straal die binnen de hitbox-marge begint raakt niet.
+- **Explosie-exposure:** stralen die in een blok beginnen zijn geblokt.
