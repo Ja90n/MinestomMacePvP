@@ -10,6 +10,7 @@ import io.github.togar2.pvp.feature.RegistrableFeature;
 import io.github.togar2.pvp.feature.config.DefinedFeature;
 import io.github.togar2.pvp.feature.config.FeatureConfiguration;
 import io.github.togar2.pvp.feature.cooldown.AttackCooldownFeature;
+import io.github.togar2.pvp.feature.damage.VanillaDamageFeature;
 import io.github.togar2.pvp.feature.enchantment.EnchantmentFeature;
 import io.github.togar2.pvp.feature.fall.FallFeature;
 import io.github.togar2.pvp.feature.food.ExhaustionFeature;
@@ -18,7 +19,6 @@ import io.github.togar2.pvp.feature.knockback.KnockbackFeature;
 import io.github.togar2.pvp.player.CombatPlayer;
 import io.github.togar2.pvp.utils.CombatVersion;
 import io.github.togar2.pvp.utils.ExplosionKnockback;
-import io.github.togar2.pvp.utils.FluidUtil;
 import io.github.togar2.pvp.utils.KnownMovement;
 import io.github.togar2.pvp.utils.TeamUtil;
 import io.github.togar2.pvp.utils.ViewUtil;
@@ -69,9 +69,9 @@ public class VanillaAttackFeature implements AttackFeature, RegistrableFeature {
 
 	/**
 	 * Server side tolerance on top of the entity interaction range
-	 * (vanilla: Player#isWithinEntityInteractionRange(aabb, 1.0)).
+	 * (vanilla: ServerGamePacketListenerImpl#handleAttack uses Player#isWithinAttackRange(item, aabb, 3.0)).
 	 */
-	private static final double ATTACK_RANGE_MARGIN = 1.0;
+	private static final double ATTACK_RANGE_MARGIN = 3.0;
 
 	private final FeatureConfiguration configuration;
 
@@ -132,7 +132,7 @@ public class VanillaAttackFeature implements AttackFeature, RegistrableFeature {
 	
 	/**
 	 * Vanilla range check: the distance between the eyes of the player and the closest point
-	 * of the bounding box of the target has to be smaller than interaction range + margin.
+	 * of the bounding box of the target can not be larger than interaction range + margin.
 	 */
 	protected boolean isWithinInteractionRange(Player player, Entity target) {
 		double range = player.getAttributeValue(Attribute.ENTITY_INTERACTION_RANGE) + ATTACK_RANGE_MARGIN;
@@ -143,7 +143,12 @@ public class VanillaAttackFeature implements AttackFeature, RegistrableFeature {
 		double dx = Math.max(Math.max(pos.x() - halfWidth - eye.x(), 0), eye.x() - (pos.x() + halfWidth));
 		double dy = Math.max(Math.max(pos.y() - eye.y(), 0), eye.y() - (pos.y() + box.height()));
 		double dz = Math.max(Math.max(pos.z() - halfDepth - eye.z(), 0), eye.z() - (pos.z() + halfDepth));
-		return dx * dx + dy * dy + dz * dz < range * range;
+		return dx * dx + dy * dy + dz * dz <= range * range;
+	}
+	
+	/** Vanilla {@code Entity#igniteForTicks}: never shortens the time an entity is already burning. */
+	private void ignite(LivingEntity entity, int ticks) {
+		if (entity.getFireTicks() < enchantmentFeature.getFireDuration(entity, ticks)) entity.setFireTicks(ticks);
 	}
 	
 	@Override
@@ -174,7 +179,7 @@ public class VanillaAttackFeature implements AttackFeature, RegistrableFeature {
 		boolean damageSucceeded = false;
 		if (target instanceof LivingEntity livingTarget) {
 			originalHealth = livingTarget.getHealth();
-			damageSucceeded = livingTarget.damage(new Damage(
+			damageSucceeded = VanillaDamageFeature.damageEntity(livingTarget, new Damage(
 				damageType,
 				attacker, attacker,
 				null, attack.damage()
@@ -182,13 +187,9 @@ public class VanillaAttackFeature implements AttackFeature, RegistrableFeature {
 		}
 
 		if (!damageSucceeded) {
-			// Vanilla parity: Mace smash fall damage negation applies even when blocked by a shield
-			if (attack.maceSmash()) {
-				fallFeature.resetFallDistance(attacker);
-			}
+			// Vanilla only damages the item, adds exhaustion and resets the fall distance (mace)
+			// when the target was actually hurt, so not when the attack was blocked by a shield
 
-			// Vanilla only damages the item and adds exhaustion when the target was actually hurt
-			
 			// The sprint knockback sound is played before the damage is dealt
 			if (attack.sounds() && attack.sprint()) {
 				ViewUtil.viewersAndSelf(attacker).playSound(Sound.sound(
@@ -349,7 +350,7 @@ public class VanillaAttackFeature implements AttackFeature, RegistrableFeature {
 
 			if (attack.fireAspect() > 0) {
 				for (LivingEntity entity : affectedEntities) {
-					entity.setFireTicks(attack.fireAspect() * 4 * ServerFlag.SERVER_TICKS_PER_SECOND);
+					ignite(entity, attack.fireAspect() * 4 * ServerFlag.SERVER_TICKS_PER_SECOND);
 				}
 			}
 		}
@@ -390,6 +391,9 @@ public class VanillaAttackFeature implements AttackFeature, RegistrableFeature {
 			cooldownFeature.resetCooldownProgress(player);
 		}
 
+		// Vanilla does nothing at all when there is no damage to deal, for example because of weakness
+		if (version.modern() && damage <= 0 && magicalDamage <= 0) return null;
+		
 		// Apply cooldownProgress to damage
 		damage *= (float) (0.2 + cooldownProgress * cooldownProgress * 0.8);
 		magicalDamage *= (float) cooldownProgress;
@@ -403,10 +407,8 @@ public class VanillaAttackFeature implements AttackFeature, RegistrableFeature {
 		Tool tool = Tool.fromMaterial(attacker.getItemInMainHand().material());
 		boolean isMace = tool != null && tool.isMace();
 		double fallDistance = fallFeature.getFallDistance(attacker);
-		boolean inCobweb = attacker.getInstance() != null && attacker.getInstance().getBlock(attacker.getPosition()).compare(Block.COBWEB);
-		boolean inWater = attacker instanceof Player p && FluidUtil.isTouchingWater(p);
-		boolean isFallFlying = attacker.isFlyingWithElytra() || (attacker instanceof Player p && p.isFlying());
-		boolean maceSmash = isMace && fallDistance > 1.5 && attacker.getVehicle() == null && !isFallFlying && !inCobweb && !inWater;
+		// Vanilla MaceItem#canSmashAttack
+		boolean maceSmash = isMace && fallDistance > 1.5 && !attacker.isFlyingWithElytra();
 
 		// Use features to determine critical and sweeping
 		AttackValues.PreCritical preCritical = new AttackValues.PreCritical(

@@ -4,6 +4,7 @@ import io.github.togar2.pvp.enchantment.CombatEnchantment;
 import io.github.togar2.pvp.enchantment.CombatEnchantments;
 import io.github.togar2.pvp.enchantment.EntityGroup;
 import io.github.togar2.pvp.enums.ArmorMaterial;
+import io.github.togar2.pvp.utils.ExplosionKnockback;
 import io.github.togar2.pvp.feature.FeatureType;
 import io.github.togar2.pvp.feature.RegistrableFeature;
 import io.github.togar2.pvp.feature.config.DefinedFeature;
@@ -125,16 +126,15 @@ public class VanillaEnchantmentFeature implements EnchantmentFeature, Registrabl
 	
 	@Override
 	public double getExplosionKnockback(LivingEntity entity, double strength) {
-		int level = getEquipmentLevel(entity, Enchantment.BLAST_PROTECTION);
-		if (level > 0) strength -= Math.floor((strength * (double) (level * 0.15f)));
-		return strength;
+		return strength * (1.0 - ExplosionKnockback.getResistance(entity));
 	}
 	
 	@Override
 	public int getFireDuration(LivingEntity entity, int duration) {
 		int level = getEquipmentLevel(entity, Enchantment.FIRE_PROTECTION);
-		if (level > 0) duration -= (int) Math.floor((float) duration * (float) level * 0.15F);
-		return duration;
+		if (level <= 0) return duration;
+		// Vanilla: every level lowers the burning time attribute by 0.15, the duration is rounded up
+		return (int) Math.ceil(duration * Math.max(0.0, 1.0 - 0.15 * level) - 1.0E-6);
 	}
 	
 	@Override

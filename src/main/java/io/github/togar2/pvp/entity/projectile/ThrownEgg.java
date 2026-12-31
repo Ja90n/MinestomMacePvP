@@ -36,4 +36,9 @@ public class ThrownEgg extends CustomEntityProjectile implements ItemHoldingProj
 	public void setItem(@NotNull ItemStack item) {
 		((ThrownEggMeta) getEntityMeta()).setItem(item);
 	}
+
+	@Override
+	protected boolean updatesVelocityBeforeMoving() {
+		return true;
+	}
 }

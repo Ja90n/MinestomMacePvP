@@ -7,7 +7,6 @@ import io.github.togar2.pvp.feature.FeatureType;
 import io.github.togar2.pvp.feature.config.DefinedFeature;
 import io.github.togar2.pvp.feature.config.FeatureConfiguration;
 import io.github.togar2.pvp.feature.enchantment.EnchantmentFeature;
-import net.minestom.server.MinecraftServer;
 import net.minestom.server.component.DataComponents;
 import net.minestom.server.entity.EquipmentSlot;
 import net.minestom.server.entity.GameMode;
@@ -87,7 +86,8 @@ public class VanillaItemDamageFeature implements ItemDamageFeature {
 	
 	@Override
 	public void damageArmor(LivingEntity entity, DamageType damageType, float damage, EquipmentSlot... slots) {
-		if (damage <= 0) return;
+		// Only players override LivingEntity#hurtArmor and #hurtHelmet in vanilla
+		if (damage <= 0 || !(entity instanceof Player)) return;
 		
 		damage /= 4;
 		if (damage < 1) {
@@ -96,7 +96,7 @@ public class VanillaItemDamageFeature implements ItemDamageFeature {
 		
 		for (EquipmentSlot slot : slots) {
 			ItemStack stack = entity.getEquipment(slot);
-			DamageTypeInfo info = DamageTypeInfo.of(MinecraftServer.getDamageTypeRegistry().getKey(damageType));
+			DamageTypeInfo info = DamageTypeInfo.of(damageType);
 			if (!(info.fire() && stack.material().key().value().toLowerCase().contains("netherite"))
 					&& ArmorMaterial.fromMaterial(stack.material()) != null) {
 				damageEquipment(entity, slot, (int) damage);

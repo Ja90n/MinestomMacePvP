@@ -8,6 +8,7 @@ import net.kyori.adventure.key.Key;
 import net.minestom.server.color.AlphaColor;
 import net.minestom.server.color.Color;
 import net.minestom.server.entity.Entity;
+import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.LivingEntity;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.attribute.Attribute;
@@ -68,6 +69,12 @@ public class CombatPotionEffect {
 	
 	public void applyUpdateEffect(LivingEntity entity, int amplifier,
 	                              ExhaustionFeature exhaustionFeature, FoodFeature foodFeature) {
+		// Vanilla LivingEntity#canBeAffected: undead mobs ignore poison and regeneration
+		if ((potionEffect == PotionEffect.REGENERATION || potionEffect == PotionEffect.POISON)
+				&& EntityGroup.ofEntity(entity).isUndead()) return;
+		if (potionEffect == PotionEffect.POISON && (entity.getEntityType() == EntityType.SPIDER
+				|| entity.getEntityType() == EntityType.CAVE_SPIDER || entity.getEntityType() == EntityType.NAUTILUS)) return;
+		
 		if (potionEffect == PotionEffect.REGENERATION) {
 			if (entity.getHealth() < entity.getAttributeValue(Attribute.MAX_HEALTH)) {
 				entity.setHealth(entity.getHealth() + 1);

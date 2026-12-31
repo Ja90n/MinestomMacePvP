@@ -7,7 +7,7 @@
 MinestomMacePvP is a combat library for Minestom, a fork of [TogAr2/MinestomPvP](https://github.com/TogAr2/MinestomPvP)
 which supports the combat of **Minecraft 26.2** (mace, spears, wind charges, fireballs, ...).
 It tries to mimic vanilla (modern **and** pre-1.9) PvP as good as possible, while also focusing on customizability and usability.
-The modern combat has been checked against the decompiled vanilla 26.2 server.
+The modern combat is tested against more than 12,000 scenarios which were recorded on the real vanilla 26.2 server, see [vanilla-oracle](../vanilla-oracle/README.md).
 
 Not only does MinestomMacePvP provide combat mechanics, it also provides several related features (e.g., status effects and food).
 You can easily declare which features you want to use.

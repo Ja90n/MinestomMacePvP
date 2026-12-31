@@ -168,8 +168,8 @@ public class CategoryBFixesTest {
 	}
 
 	@Test
-	@DisplayName("Mace smash resets fall distance even when attack is blocked by shield")
-	void testMaceFallDamageResetOnShieldBlock() {
+	@DisplayName("Mace smash which is blocked by a shield does not reset the fall distance")
+	void testMaceFallDistanceKeptOnShieldBlock() {
 		var features = CombatFeatures.modernVanilla();
 		AttackFeature attackFeature = features.get(FeatureType.ATTACK);
 		FallFeature fallFeature = features.get(FeatureType.FALL);
@@ -198,9 +198,9 @@ public class CategoryBFixesTest {
 		// Attack defender
 		attackFeature.performAttack(attacker, defender);
 
-		// Even though damage was fully blocked by defender's shield, attacker's fall distance must be reset to 0!
-		assertEquals(0.0, fallFeature.getFallDistance(attacker), 0.01,
-				"Mace smash must negate attacker fall distance even when blocked by a shield");
+		// Vanilla only calls MaceItem#postHurtEnemy when the target was hurt, so the attacker still takes fall damage
+		assertEquals(10.0, fallFeature.getFallDistance(attacker), 0.01,
+				"A blocked mace smash must not negate the fall distance of the attacker");
 	}
 
 	@Test

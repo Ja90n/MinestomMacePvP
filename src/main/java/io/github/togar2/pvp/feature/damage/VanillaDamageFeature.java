@@ -53,6 +53,23 @@ public class VanillaDamageFeature implements DamageFeature, RegistrableFeature {
 	
 	public static final Tag<Long> NEW_DAMAGE_TIME = Tag.Long("newDamageTime");
 	public static final Tag<Float> LAST_DAMAGE_AMOUNT = Tag.Float("lastDamageAmount");
+	/**
+	 * Set when an entity got hurt during its invulnerability time, because the damage was higher than the previous damage.
+	 * {@link LivingEntity#damage(Damage)} returns false in this case, see {@link #damageEntity(LivingEntity, Damage)}.
+	 */
+	private static final Tag<Boolean> HURT_WHILE_INVULNERABLE = Tag.Transient("minestompvp:hurt_while_invulnerable");
+	
+	/**
+	 * Damages an entity and returns whether it was hurt like vanilla does.
+	 * This includes hits during the invulnerability time which deal more damage than the previous hit.
+	 */
+	public static boolean damageEntity(LivingEntity entity, Damage damage) {
+		entity.removeTag(HURT_WHILE_INVULNERABLE);
+		boolean hurt = entity.damage(damage);
+		boolean hurtWhileInvulnerable = entity.hasTag(HURT_WHILE_INVULNERABLE);
+		entity.removeTag(HURT_WHILE_INVULNERABLE);
+		return hurt || hurtWhileInvulnerable;
+	}
 	
 	private final FeatureConfiguration configuration;
 	
@@ -116,6 +133,12 @@ public class VanillaDamageFeature implements DamageFeature, RegistrableFeature {
 		if (event.getEntity() instanceof Player player && typeInfo.shouldScaleWithDifficulty(damage))
 			damage.setAmount(scaleWithDifficulty(player, damage.getAmount()));
 		
+		// Vanilla Player#hurtServer: players ignore hits without damage completely, for example those of snowballs
+		if (version.modern() && entity instanceof Player && damage.getAmount() <= 0) {
+			event.setCancelled(true);
+			return;
+		}
+		
 		if (typeInfo.fire() && entity.hasEffect(PotionEffect.FIRE_RESISTANCE)) {
 			event.setCancelled(true);
 			return;
@@ -160,8 +183,8 @@ public class VanillaDamageFeature implements DamageFeature, RegistrableFeature {
 		
 		damage.setAmount(amount);
 		
-		// Damage armor durability (vanilla parity)
-		if (!typeInfo.damagesHelmet() && !typeInfo.bypassesArmor() && amount > 0) {
+		// Damage armor durability, the armor of mobs does not wear in vanilla
+		if (!typeInfo.bypassesArmor() && amount > 0) {
 			itemDamageFeature.damageArmor(entity, damageType, amount,
 					EquipmentSlot.HELMET, EquipmentSlot.CHESTPLATE, EquipmentSlot.LEGGINGS, EquipmentSlot.BOOTS);
 		}
@@ -186,7 +209,9 @@ public class VanillaDamageFeature implements DamageFeature, RegistrableFeature {
 			trackingFeature.recordDamage(player, attacker, damage);
 		
 		// Exhaustion from damage
-		if (amountBeforeProcessing != 0 && entity instanceof Player player)
+		// Damage which is completely absorbed does not cause exhaustion in vanilla
+		if (amountBeforeProcessing != 0 && entity instanceof Player player
+				&& (version.legacy() || amount > player.getAdditionalHearts()))
 			exhaustionFeature.addDamageExhaustion(player, damageType);
 		
 		if (register) entity.setTag(LAST_DAMAGE_AMOUNT, amountBeforeProcessing);
@@ -208,7 +233,15 @@ public class VanillaDamageFeature implements DamageFeature, RegistrableFeature {
 				));
 			}
 			
-			if (!fullyBlocked && damage.getType() != DamageType.DROWN && damage.getType() != DamageType.SPEAR) {
+			if (version.modern()) {
+				// Also applied to blocked damage
+				if (!typeInfo.noKnockback()) {
+					knockbackFeature.applyDamageKnockback(damage, entity);
+				} else if (!fullyBlocked && damage.getType() != DamageType.DROWN) {
+					// Update velocity
+					entity.setVelocity(entity.getVelocity());
+				}
+			} else if (!fullyBlocked && damage.getType() != DamageType.DROWN) {
 				if (attacker != null && !typeInfo.explosive()) {
 					knockbackFeature.applyDamageKnockback(damage, entity);
 				} else {
@@ -283,12 +316,13 @@ public class VanillaDamageFeature implements DamageFeature, RegistrableFeature {
 		if (!event.isCancelled() && !hurtSoundAndAnimation) {
 			event.setCancelled(true);
 			damageManually(entity, amount);
+			entity.setTag(HURT_WHILE_INVULNERABLE, true);
 		}
 	}
 	
 	protected float scaleWithDifficulty(Player player, float amount) {
 		return switch (difficultyProvider.getValue(player)) {
-			case PEACEFUL -> -1;
+			case PEACEFUL -> 0;
 			case EASY -> Math.min(amount / 2.0f + 1.0f, amount);
 			case HARD -> amount * 3.0f / 2.0f;
 			default -> amount;

@@ -12,7 +12,11 @@ import net.minestom.server.entity.GameMode;
 import net.minestom.server.entity.LivingEntity;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.attribute.Attribute;
+import net.minestom.server.component.DataComponents;
+import net.minestom.server.entity.EquipmentSlot;
 import net.minestom.server.instance.Instance;
+import net.minestom.server.item.component.EnchantmentList;
+import net.minestom.server.item.enchant.Enchantment;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -24,6 +28,18 @@ import java.util.function.Consumer;
  */
 public final class ExplosionKnockback {
 	private ExplosionKnockback() {}
+	
+	/**
+	 * The explosion knockback resistance attribute, including the 0.15 per level that blast protection adds to it.
+	 */
+	public static double getResistance(LivingEntity entity) {
+		double resistance = entity.getAttributeValue(Attribute.EXPLOSION_KNOCKBACK_RESISTANCE);
+		for (EquipmentSlot slot : EquipmentSlot.armors()) {
+			EnchantmentList enchantments = entity.getEquipment(slot).get(DataComponents.ENCHANTMENTS);
+			if (enchantments != null) resistance += 0.15 * enchantments.level(Enchantment.BLAST_PROTECTION);
+		}
+		return Math.clamp(resistance, 0.0, 1.0);
+	}
 	
 	/**
 	 * Pushes all entities around the center.
@@ -54,8 +70,7 @@ public final class ExplosionKnockback {
 			
 			double exposure = VanillaExplosionSupplier.getExposure(center, entity);
 			// Vanilla uses a separate attribute for explosions, regular knockback resistance has no effect
-			double resistance = entity instanceof LivingEntity living
-					? living.getAttributeValue(Attribute.EXPLOSION_KNOCKBACK_RESISTANCE) : 0.0;
+			double resistance = entity instanceof LivingEntity living ? getResistance(living) : 0.0;
 			double power = (1.0 - dist) * exposure * knockbackMultiplier * (1.0 - resistance);
 			if (power <= 0) continue;
 			

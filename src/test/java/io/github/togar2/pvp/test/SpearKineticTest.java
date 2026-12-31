@@ -2,6 +2,7 @@ package io.github.togar2.pvp.test;
 
 import io.github.togar2.pvp.feature.CombatFeatures;
 import io.github.togar2.pvp.feature.attack.VanillaAttackFeature;
+import io.github.togar2.pvp.feature.cooldown.VanillaAttackCooldownFeature;
 import io.github.togar2.pvp.utils.KnownMovement;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.component.DataComponents;
@@ -75,6 +76,7 @@ public class SpearKineticTest {
 		LivingEntity tooFar = dummy(new Pos(0, 42, 7.0));
 		
 		double expected = attacker.getAttributeValue(Attribute.ATTACK_DAMAGE);
+		attacker.removeTag(VanillaAttackCooldownFeature.LAST_ATTACKED_TICKS); // fully charged
 		EventDispatcher.call(new PlayerStabEvent(attacker));
 		
 		assertEquals(expected, 200.0 - near.getHealth(), 0.01, "First entity in range is hit");

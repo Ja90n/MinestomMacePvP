@@ -31,7 +31,7 @@ public class DamageEnchantment extends CombatEnchantment {
 		if (type == Type.ALL) {
 			if (configuration.get(FeatureType.VERSION).legacy()) return level * 1.25F;
 			return 1.0F + (float) Math.max(0, level - 1) * 0.5F;
-		} else if (type == Type.UNDEAD && group == EntityGroup.UNDEAD) {
+		} else if (type == Type.UNDEAD && group.isUndead()) {
 			return (float) level * 2.5F;
 		} else {
 			return type == Type.ARTHROPODS && group == EntityGroup.ARTHROPOD ? (float) level * 2.5F : 0.0F;

@@ -119,4 +119,9 @@ public class ThrownPotion extends CustomEntityProjectile implements ItemHoldingP
 			((SplashPotionMeta) getEntityMeta()).setItem(item);
 		}
 	}
+
+	@Override
+	protected boolean updatesVelocityBeforeMoving() {
+		return true;
+	}
 }

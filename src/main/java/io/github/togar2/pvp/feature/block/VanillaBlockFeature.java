@@ -19,6 +19,8 @@ import net.minestom.server.entity.EquipmentSlot;
 import net.minestom.server.entity.LivingEntity;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.PlayerHand;
+import net.minestom.server.ServerFlag;
+import net.minestom.server.entity.attribute.Attribute;
 import net.minestom.server.entity.damage.Damage;
 import net.minestom.server.entity.metadata.LivingEntityMeta;
 import net.minestom.server.entity.metadata.projectile.AbstractArrowMeta;
@@ -67,7 +69,7 @@ public class VanillaBlockFeature implements BlockFeature {
 		DamageTypeInfo info = DamageTypeInfo.of(damage.getType());
 		
 		// If damage is blockable, doesn't bypass armor, no piercing, and a shield is active
-		if (!info.unblockable() && !info.bypassesArmor() && !isPiercing(damage)
+		if (!info.unblockable() && (version.modern() || !info.bypassesArmor()) && !isPiercing(damage)
 				&& entity.getEntityMeta() instanceof LivingEntityMeta meta
 				&& meta.isHandActive() && entity.getItemInHand(meta.getActiveHand()).material() == Material.SHIELD) {
 			if (version.legacy()) return true;
@@ -109,7 +111,7 @@ public class VanillaBlockFeature implements BlockFeature {
 		if (damageBlockEvent.isCancelled()) return false;
 		damage.setAmount(damageBlockEvent.getResultingDamage());
 		
-		if (amount >= 3) {
+		if (amount >= 3 && entity instanceof Player) {
 			int shieldDamage = 1 + (int) Math.floor(amount);
 			PlayerHand hand = ((LivingEntityMeta) entity.getEntityMeta()).getActiveHand();
 			itemDamageFeature.damageEquipment(
@@ -130,13 +132,30 @@ public class VanillaBlockFeature implements BlockFeature {
 		
 		// Take shield hit (knockback and disabling)
 		DamageTypeInfo info = DamageTypeInfo.of(damage.getType());
-		if (!info.projectile() && damage.getAttacker() instanceof LivingEntity attacker)
+		if (!info.projectile() && (damage.getSource() == null ? damage.getAttacker() : damage.getSource()) instanceof LivingEntity attacker)
 			takeShieldHit(entity, attacker, damageBlockEvent.knockbackAttacker());
 		
 		return resultingDamage == 0;
 	}
 	
 	protected void takeShieldHit(LivingEntity entity, LivingEntity attacker, boolean applyKnockback) {
+		if (version.modern()) {
+			// Vanilla LivingEntity#blockedByItem: the defender is pushed towards the attacker first,
+			// the regular damage knockback which follows is stronger and pushes them away from the attacker
+			double dx = entity.getPosition().x() - attacker.getPosition().x();
+			double dz = entity.getPosition().z() - attacker.getPosition().z();
+			double strength = 0.5 * Math.max(0.0, 1.0 - entity.getAttributeValue(Attribute.KNOCKBACK_RESISTANCE)) * ServerFlag.SERVER_TICKS_PER_SECOND;
+			if (strength > 0 && dx * dx + dz * dz >= 1.0E-5) {
+				Vec velocity = entity.getVelocity();
+				Vec direction = new Vec(dx, 0, dz).normalize().mul(strength);
+				entity.setVelocity(new Vec(
+						velocity.x() / 2 - direction.x(),
+						entity.isOnGround() ? Math.min(0.4 * ServerFlag.SERVER_TICKS_PER_SECOND, velocity.y() / 2 + strength) : velocity.y(),
+						velocity.z() / 2 - direction.z()
+				));
+			}
+		}
+		
 		if (applyKnockback) {
 			Pos entityPos = entity.getPosition();
 			Pos attackerPos = attacker.getPosition();
